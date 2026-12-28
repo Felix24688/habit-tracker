@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
   <title>HabitFlow – Dein Fitness-Habit-Tracker</title>
-  <meta name="description" content="Einfacher, moderner Fitness-Habit-Tracker als iPhone-PWA mit täglichem Abhaken, flexiblen Trainings-Intervallen, Streaks und Konfetti." />
+  <meta name="description" content="Einfacher, moderner Fitness-Habit-Tracker als iPhone-PWA mit täglichem Abhaken, flexiblen Trainings-Intervallen, Streak-Zielen, virtuellen Badges und Konfetti." />
 
   <!-- PWA & iOS Home Screen Meta Tags -->
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -31,17 +31,17 @@
     <!-- Top Header -->
     <header class="app-header">
       <div class="header-text">
-        <p id="header-date" class="header-date">Sonntag, 27. Dezember</p>
+        <p id="header-date" class="header-date">Montag, 28. Dezember</p>
         <h1 id="header-greeting" class="header-title">Dein Training</h1>
       </div>
       <div class="header-actions">
-        <div class="progress-ring-wrap" id="daily-progress-wrap" aria-label="Tagesfortschritt">
+        <button type="button" class="progress-ring-wrap" id="daily-progress-wrap" aria-label="Tagesfortschritt – zum Fortschritt wechseln" title="Fortschritt anzeigen">
           <svg class="progress-ring" viewBox="0 0 48 48" width="48" height="48">
             <circle class="progress-ring-bg" cx="24" cy="24" r="19" />
             <circle id="progress-ring-fill" class="progress-ring-fill" cx="24" cy="24" r="19" />
           </svg>
           <span id="progress-ring-label" class="progress-ring-label">0/0</span>
-        </div>
+        </button>
         <button type="button" id="btn-add-top" class="icon-btn-primary" aria-label="Neues Training anlegen" title="Neues Training">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19" />
@@ -53,13 +53,25 @@
 
     <!-- View: Heute (Daily Check-in) -->
     <main id="view-today" class="app-view is-active" aria-labelledby="nav-today">
-      <!-- Interactive 7-Day Strip -->
-      <section class="week-strip-section" aria-label="Wochenübersicht">
+      <!-- Swipeable Mon–Sun Week Carousel -->
+      <section class="week-strip-section" aria-label="Wochenübersicht Montag bis Sonntag">
         <div class="week-strip-header">
-          <span id="week-strip-label" class="section-micro-label">Diese Woche</span>
-          <button type="button" id="btn-jump-today" class="jump-today-btn is-hidden">Zurück zu heute</button>
+          <div class="week-nav-group">
+            <button type="button" id="btn-week-prev" class="week-arrow-btn" aria-label="Vorherige Woche">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <span id="week-strip-label" class="section-micro-label">KW 1 · 28. Dez – 3. Jan</span>
+            <button type="button" id="btn-week-next" class="week-arrow-btn" aria-label="Nächste Woche">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+          <button type="button" id="btn-jump-today" class="jump-today-btn is-hidden">Heute</button>
         </div>
-        <div id="week-strip" class="week-strip" role="tablist" aria-label="Tag auswählen"></div>
+        <div id="week-carousel" class="week-carousel" aria-label="Wochen nach links oder rechts wischen"></div>
       </section>
 
       <!-- All-Done Banner -->
@@ -73,6 +85,12 @@
           <p class="all-done-title">Alles für heute geschafft!</p>
           <p id="all-done-sub" class="all-done-sub">Stark durchgezogen – genieße das gute Gefühl.</p>
         </div>
+      </section>
+
+      <!-- Future Day Preview Banner -->
+      <section id="future-day-banner" class="future-day-banner is-hidden" aria-live="polite">
+        <span class="future-day-dot" aria-hidden="true"></span>
+        <p id="future-day-text" class="future-day-text">Vorschau: Diese Trainings sind für diesen Tag geplant.</p>
       </section>
 
       <!-- Due Today Section -->
@@ -90,7 +108,7 @@
           <h2 id="other-heading" class="section-heading section-heading-muted">Weitere Trainings</h2>
           <span id="other-count-badge" class="section-count">0</span>
         </div>
-        <p class="section-hint">Heute eigentlich Pause – du kannst sie aber jederzeit als Bonus abhaken.</p>
+        <p id="other-section-hint" class="section-hint">Heute eigentlich Pause – du kannst sie aber jederzeit als Bonus abhaken.</p>
         <div id="other-habits-list" class="habits-list"></div>
       </section>
 
@@ -108,27 +126,45 @@
       </section>
     </main>
 
-    <!-- View: Fortschritt (Stats & Calendar) -->
+    <!-- View: Fortschritt (Stats, Badges & Calendar) -->
     <main id="view-stats" class="app-view" aria-labelledby="nav-stats">
       <section class="stats-summary-grid" aria-label="Zusammenfassung">
-        <article class="stat-tile">
+        <button type="button" class="stat-tile is-clickable" data-scroll-target="stats-habits-section">
           <span class="stat-label">Aktiver Best-Streak</span>
           <strong id="stat-best-streak" class="stat-value">0</strong>
-          <span id="stat-best-streak-unit" class="stat-sub">Tage / Einheiten</span>
-        </article>
-        <article class="stat-tile">
+          <span id="stat-best-streak-unit" class="stat-sub">In Folge</span>
+        </button>
+        <button type="button" class="stat-tile is-clickable" data-scroll-target="calendar-panel-section">
           <span class="stat-label">Einheiten gesamt</span>
           <strong id="stat-total-checkins" class="stat-value">0</strong>
           <span class="stat-sub">Abgehakt</span>
-        </article>
-        <article class="stat-tile">
-          <span class="stat-label">Diese Woche</span>
-          <strong id="stat-week-checkins" class="stat-value">0</strong>
-          <span class="stat-sub">Trainings</span>
-        </article>
+        </button>
+        <button type="button" class="stat-tile is-clickable" data-scroll-target="badges-section">
+          <span class="stat-label">Badges gesammelt</span>
+          <strong id="stat-badges-count" class="stat-value">0/12</strong>
+          <span class="stat-sub">Auszeichnungen</span>
+        </button>
       </section>
 
-      <section class="card-panel calendar-panel" aria-label="Monatsübersicht">
+      <!-- Virtual Badges Showcase (Apple Fitness / Strava / Duolingo Style) -->
+      <section id="badges-section" class="card-panel badges-panel" aria-labelledby="badges-heading">
+        <div class="badges-header">
+          <div>
+            <h2 id="badges-heading" class="section-heading">Auszeichnungen</h2>
+            <p class="badges-subtitle">Tippe auf ein Badge für Details & Fortschritt</p>
+          </div>
+          <span id="badges-progress-pill" class="badges-count-pill">0 / 12</span>
+        </div>
+        <div class="badges-filter-row" role="tablist" aria-label="Badges filtern">
+          <button type="button" class="badge-filter-btn is-active" data-badge-filter="all" role="tab" aria-selected="true">Alle</button>
+          <button type="button" class="badge-filter-btn" data-badge-filter="unlocked" role="tab" aria-selected="false">Freigeschaltet</button>
+          <button type="button" class="badge-filter-btn" data-badge-filter="locked" role="tab" aria-selected="false">Offen</button>
+        </div>
+        <div id="badges-grid" class="badges-grid"></div>
+      </section>
+
+      <!-- Monthly Calendar Heatmap (Clickable days!) -->
+      <section id="calendar-panel-section" class="card-panel calendar-panel" aria-label="Monatsübersicht">
         <div class="calendar-header">
           <button type="button" id="cal-prev" class="cal-nav-btn" aria-label="Vorheriger Monat">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -147,15 +183,19 @@
         </div>
         <div id="cal-grid" class="cal-grid"></div>
         <div class="cal-legend">
-          <span class="legend-item"><i class="legend-dot level-0"></i>Pause</span>
-          <span class="legend-item"><i class="legend-dot level-1"></i>Teilweise</span>
-          <span class="legend-item"><i class="legend-dot level-2"></i>Alles geschafft</span>
+          <span class="cal-tip">Tag antippen zum Öffnen</span>
+          <div class="cal-legend-dots">
+            <span class="legend-item"><i class="legend-dot level-0"></i>Pause</span>
+            <span class="legend-item"><i class="legend-dot level-1"></i>Teilweise</span>
+            <span class="legend-item"><i class="legend-dot level-2"></i>Alles</span>
+          </div>
         </div>
       </section>
 
-      <section class="habits-section" aria-labelledby="stats-habits-heading">
+      <!-- Per-Habit Streaks & Goals -->
+      <section id="stats-habits-section" class="habits-section" aria-labelledby="stats-habits-heading">
         <div class="section-row">
-          <h2 id="stats-habits-heading" class="section-heading">Deine Streaks</h2>
+          <h2 id="stats-habits-heading" class="section-heading">Deine Streaks & Ziele</h2>
         </div>
         <div id="stats-habits-list" class="stats-habits-list"></div>
       </section>
@@ -182,7 +222,7 @@
       <section class="card-panel info-panel">
         <h2 class="panel-title">Datensicherung</h2>
         <p class="panel-text">
-          Deine Trainings und Streaks werden privat und lokal auf diesem Gerät gespeichert. Hier kannst du jederzeit ein Backup sichern oder wiederherstellen.
+          Deine Trainings, Streaks, Ziele und Badges werden privat und lokal auf diesem Gerät gespeichert. Hier kannst du jederzeit ein Backup sichern oder wiederherstellen.
         </p>
         <div class="backup-actions">
           <button type="button" id="btn-export-data" class="btn-secondary">Backup exportieren</button>
@@ -238,6 +278,7 @@
         <span id="celebration-unit" class="celebration-unit">Tag in Folge!</span>
       </p>
       <p id="celebration-detail" class="celebration-detail">Tägliche Fitness-Übung</p>
+      <p id="celebration-badge-hint" class="celebration-badge-hint is-hidden"></p>
     </div>
     <button type="button" id="celebration-close" class="celebration-close" aria-label="Schließen">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
@@ -357,6 +398,26 @@
 
         <p id="schedule-preview" class="schedule-preview">Wiederholt sich: Jeden Tag</p>
 
+        <!-- Streak-Ziel festlegen -->
+        <div id="goal-form-group" class="form-group goal-form-group">
+          <label for="habit-goal-custom" class="form-label">
+            Streak-Ziel <span class="form-optional">(optional – mit Feier-Moment!)</span>
+          </label>
+          <div id="goal-presets" class="goal-presets"></div>
+          <div class="goal-custom-row">
+            <input
+              type="number"
+              id="habit-goal-custom"
+              class="form-input goal-custom-input"
+              min="1"
+              max="365"
+              inputmode="numeric"
+              placeholder="Eigenes Ziel (z. B. 10)"
+            />
+            <span id="goal-custom-unit" class="goal-custom-unit">Tage</span>
+          </div>
+        </div>
+
         <div class="form-group">
           <span class="form-label">Icon</span>
           <div id="icon-picker" class="icon-picker"></div>
@@ -372,6 +433,70 @@
           <button type="submit" id="btn-save-habit" class="btn-primary btn-save">Speichern</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Streak Goal Reached Celebration & Extend Modal -->
+  <div id="goal-modal-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div id="goal-modal" class="modal-sheet goal-celebration-sheet" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="goal-trophy-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="currentColor" fill-opacity="0.2" />
+          <path d="M6 6H4a1.5 1.5 0 0 0-1.5 1.5V9A3.5 3.5 0 0 0 6 12.5" />
+          <path d="M18 6h2a1.5 1.5 0 0 1 1.5 1.5V9A3.5 3.5 0 0 1 18 12.5" />
+          <path d="M12 15v5" />
+          <path d="M8.5 20h7" />
+        </svg>
+      </div>
+      <p class="goal-modal-kicker">Meilenstein geknackt!</p>
+      <h2 id="goal-modal-title" class="goal-modal-title">Streak-Ziel erreicht!</h2>
+      <p id="goal-modal-summary" class="goal-modal-summary">7 Tage in Folge bei Tägliche Fitness-Übung!</p>
+      <p class="goal-modal-question">Möchtest du dein Streak-Ziel direkt verlängern und weiter durchziehen?</p>
+
+      <div id="goal-extend-options" class="goal-extend-options"></div>
+
+      <div class="goal-extend-custom-row">
+        <input
+          type="number"
+          id="goal-extend-custom"
+          class="form-input goal-custom-input"
+          min="1"
+          max="999"
+          inputmode="numeric"
+          placeholder="Eigenes neues Ziel"
+        />
+        <span id="goal-extend-unit" class="goal-custom-unit">Tage</span>
+      </div>
+
+      <div class="goal-modal-actions">
+        <button type="button" id="btn-goal-extend" class="btn-primary btn-full">Ziel verlängern</button>
+        <button type="button" id="btn-goal-finish" class="btn-secondary btn-full">Erstmal genießen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Badge Detail Modal -->
+  <div id="badge-modal-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div id="badge-modal" class="modal-sheet badge-detail-sheet" role="dialog" aria-modal="true" aria-labelledby="badge-detail-title">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <button type="button" id="btn-close-badge-modal" class="modal-close-btn badge-detail-close" aria-label="Schließen">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+      <div id="badge-detail-art" class="badge-detail-art"></div>
+      <span id="badge-detail-tier" class="badge-tier-pill">Gold</span>
+      <h2 id="badge-detail-title" class="badge-detail-title">Wochen-Kriegerin</h2>
+      <p id="badge-detail-desc" class="badge-detail-desc">Beschreibung</p>
+      <div class="badge-detail-progress-box">
+        <div class="badge-detail-progress-track">
+          <div id="badge-detail-progress-fill" class="badge-detail-progress-fill"></div>
+        </div>
+        <p id="badge-detail-status" class="badge-detail-status">Freigeschaltet!</p>
+      </div>
+      <button type="button" id="btn-badge-done" class="btn-primary btn-full">Verstanden</button>
     </div>
   </div>
 

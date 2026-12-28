@@ -65,6 +65,51 @@ export class ConfettiEngine {
     }
   }
 
+  /**
+   * Extra-festive double-cannon + golden rain burst for reaching a Streak-Ziel!
+   */
+  launchGrandCelebration() {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    // Left & right celebratory side cannons
+    const origins = [
+      { x: this.width * 0.12, y: this.height * 0.65, baseAngle: -Math.PI * 0.34 },
+      { x: this.width * 0.88, y: this.height * 0.65, baseAngle: -Math.PI * 0.66 }
+    ];
+
+    for (const o of origins) {
+      for (let i = 0; i < 48; i++) {
+        const angle = o.baseAngle + (Math.random() - 0.5) * 0.7;
+        const speed = 7 + Math.random() * 11;
+        this.particles.push(this.createParticle({
+          x: o.x,
+          y: o.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          gravity: 0.22 + Math.random() * 0.08,
+          life: 145 + Math.random() * 55
+        }));
+      }
+    }
+
+    // Lush overhead rain
+    for (let i = 0; i < 95; i++) {
+      this.particles.push(this.createParticle({
+        x: Math.random() * this.width,
+        y: -20 - Math.random() * 240,
+        vx: (Math.random() - 0.5) * 3.0,
+        vy: 2.0 + Math.random() * 4.5,
+        gravity: 0.085 + Math.random() * 0.05,
+        life: 175 + Math.random() * 75
+      }));
+    }
+
+    if (!this.rafId) {
+      this.animate();
+    }
+  }
+
   createParticle({ x, y, vx, vy, gravity, life }) {
     const shapes = ['rect', 'ribbon', 'circle'];
     return {

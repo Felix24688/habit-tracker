@@ -1,4 +1,4 @@
-const CACHE_NAME = 'habitflow-v1';
+const CACHE_NAME = 'habitflow-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './css/styles.css',
   './js/icons.js',
   './js/schedule.js',
+  './js/badges.js',
   './js/storage.js',
   './js/confetti.js',
   './js/app.js',

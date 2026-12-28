@@ -310,3 +310,74 @@ export function getMilestoneKicker(streakNum) {
   if (streakNum === 2) return 'Drangeblieben!';
   return 'Starker Start!';
 }
+
+const MONTH_SHORT = [
+  'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'
+];
+
+/** Returns ISO 8601 calendar week number (1..53) */
+export function getIsoWeekNumber(dateStr) {
+  const dt = parseDateStr(dateStr);
+  const day = dt.getDay() || 7;
+  dt.setDate(dt.getDate() + 4 - day);
+  const yearStart = new Date(dt.getFullYear(), 0, 1, 12, 0, 0, 0);
+  return Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+}
+
+/** Formats a Mon–Sun range nicely in German, e.g. "28. Dez – 3. Jan" or "21.–27. Dez" */
+export function formatWeekRange(mondayStr) {
+  const sundayStr = addDays(mondayStr, 6);
+  const mon = parseDateStr(mondayStr);
+  const sun = parseDateStr(sundayStr);
+  if (mon.getMonth() === sun.getMonth()) {
+    return `${mon.getDate()}.–${sun.getDate()}. ${MONTH_SHORT[sun.getMonth()]}`;
+  }
+  return `${mon.getDate()}. ${MONTH_SHORT[mon.getMonth()]} – ${sun.getDate()}. ${MONTH_SHORT[sun.getMonth()]}`;
+}
+
+export function getGoalUnitLabel(habit, value = 2) {
+  const isDaily = habit.scheduleType === 'daily' ||
+    (habit.scheduleType === 'weekdays' && (habit.weekdays || []).length === 7);
+  if (habit.scheduleType === 'weekly_goal') {
+    return value === 1 ? 'Woche' : 'Wochen';
+  }
+  if (isDaily) {
+    return value === 1 ? 'Tag' : 'Tage';
+  }
+  return '×';
+}
+
+export function formatGoalValue(habit, value) {
+  const unit = getGoalUnitLabel(habit, value);
+  return unit === '×' ? `${value}×` : `${value} ${unit}`;
+}
+
+export function getGoalPresets(scheduleType, weekdays = []) {
+  const isDaily = scheduleType === 'daily' || (scheduleType === 'weekdays' && weekdays.length === 7);
+  if (scheduleType === 'weekly_goal') return [4, 8, 12, 26];
+  if (isDaily) return [7, 14, 21, 30, 60, 100];
+  return [4, 8, 12, 20, 30];
+}
+
+export function getGoalExtensionSuggestions(habit, currentGoal) {
+  const base = Math.max(1, Number(currentGoal) || 7);
+  const isDaily = habit.scheduleType === 'daily' ||
+    (habit.scheduleType === 'weekdays' && (habit.weekdays || []).length === 7);
+
+  if (habit.scheduleType === 'weekly_goal') {
+    const candidates = [base + 2, base + 4, base + 8, base * 2];
+    return [...new Set(candidates.filter((n) => n > base))].slice(0, 3);
+  }
+  if (isDaily) {
+    const milestones = [7, 14, 21, 30, 50, 66, 100, 150, 200, 365];
+    const nextMilestones = milestones.filter((m) => m > base);
+    if (nextMilestones.length >= 3) return nextMilestones.slice(0, 3);
+    return [base + 7, base + 14, base + 30];
+  }
+  const milestones = [4, 8, 12, 20, 30, 50, 100];
+  const nextMilestones = milestones.filter((m) => m > base);
+  if (nextMilestones.length >= 3) return nextMilestones.slice(0, 3);
+  return [base + 4, base + 8, base + 12];
+}
+
