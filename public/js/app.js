@@ -120,6 +120,7 @@ const el = {
   iosInstallCard: document.getElementById('ios-install-card'),
   btnExportData: document.getElementById('btn-export-data'),
   inputImportData: document.getElementById('input-import-data'),
+  btnForceUpdate: document.getElementById('btn-force-update'),
 
   // Navigation
   navItems: document.querySelectorAll('.nav-item'),
@@ -1267,6 +1268,36 @@ function handleImportBackup(event) {
   reader.readAsText(file);
 }
 
+async function handleForceUpdate() {
+  if (navigator.onLine === false) {
+    showNotice('Offline – bitte zuerst Internetverbindung herstellen.');
+    return;
+  }
+
+  const btn = el.btnForceUpdate;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Aktualisiere…';
+  }
+
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((reg) => reg.unregister()));
+    }
+  } catch (err) {
+    console.warn('Cache/SW reset warning:', err);
+  }
+
+  const url = new URL(window.location.href);
+  url.searchParams.set('_u', String(Date.now()));
+  window.location.replace(url.toString());
+}
+
 /* -------------------------------------------------------------------------- */
 /* Event Wiring & PWA Service Worker                                          */
 /* -------------------------------------------------------------------------- */
@@ -1528,9 +1559,10 @@ function bindEvents() {
     syncModalFormUI();
   });
 
-  // Backup export & import
+  // Backup export, import & manual app update
   el.btnExportData.addEventListener('click', handleExportBackup);
   el.inputImportData.addEventListener('change', handleImportBackup);
+  el.btnForceUpdate.addEventListener('click', handleForceUpdate);
 
   // Re-align snapped carousel on resize / orientation change
   window.addEventListener('resize', () => {
@@ -1553,6 +1585,15 @@ function bindEvents() {
   });
 }
 
+function cleanUpdateQueryParam() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('_u')) {
+    url.searchParams.delete('_u');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    showNotice('App wurde aktualisiert');
+  }
+}
+
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -1563,6 +1604,7 @@ function registerServiceWorker() {
   }
 }
 
+cleanUpdateQueryParam();
 buildPickers();
 bindEvents();
 syncBadgesState();
