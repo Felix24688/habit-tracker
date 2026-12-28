@@ -24,7 +24,12 @@ Ein moderner, schlanker Fitness-Habit-Tracker als Progressive Web App (PWA) – 
 npx -y firebase-tools@latest emulators:start --only hosting
 ```
 
-## Auf Firebase Hosting deployen
+## Live-URL & Firebase Hosting
+- **Firebase-Projekt:** `habit-worldbereiser`
+- **Live-URL:** https://habit-worldbereiser.web.app
+- **Custom Domain:** `https://habit.worldbereiser.de` (über Firebase Hosting Custom Domain verknüpfbar)
+
+### Neu deployen
 ```bash
-npx -y firebase-tools@latest deploy --only hosting --project <DEINE_PROJECT_ID>
+npx -y firebase-tools@latest deploy --only hosting
 ```
