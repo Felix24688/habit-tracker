@@ -1530,9 +1530,13 @@ button {
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  gap: 12px;
-  padding: 4px 2px 14px;
+  gap: 0;
+  padding: 4px 0 14px;
   margin-bottom: -8px;
+}
+
+.week-carousel.is-no-snap {
+  scroll-snap-type: none;
 }
 
 .week-carousel::-webkit-scrollbar {
@@ -1541,7 +1545,9 @@ button {
 
 .week-slide {
   flex: 0 0 100%;
+  width: 100%;
   min-width: 100%;
+  padding: 0 2px;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   display: grid;
@@ -2101,4 +2107,50 @@ button {
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--ink);
+}
+
+/* Background App Update Highlight */
+.update-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.update-card-header .panel-title {
+  margin: 0;
+}
+
+.update-status-pill {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+#app-update-card.is-update-ready {
+  background: linear-gradient(135deg, #FFF7F4 0%, #FFFFFF 100%);
+  border-color: rgba(220, 100, 68, 0.34);
+  box-shadow: 0 8px 24px rgba(220, 100, 68, 0.12);
+}
+
+.nav-item {
+  position: relative;
+}
+
+.nav-item.has-update-dot::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 10px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #FFFFFF;
 }

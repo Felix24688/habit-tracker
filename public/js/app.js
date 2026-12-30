@@ -48,8 +48,12 @@ const state = {
   today: toDateStr(),
   selectedDate: toDateStr(),
   visibleWeekIndex: TODAY_WEEK_INDEX,
-  carouselInitialized: false,
+  carouselAnchorToday: null,
   carouselScrollTimer: null,
+  isProgrammaticScroll: false,
+  programmaticScrollTimer: null,
+  updateAvailable: false,
+  swRegistration: null,
   activeView: 'today',
   badgeFilter: 'all',
   calendarYear: new Date().getFullYear(),
@@ -120,10 +124,14 @@ const el = {
   iosInstallCard: document.getElementById('ios-install-card'),
   btnExportData: document.getElementById('btn-export-data'),
   inputImportData: document.getElementById('input-import-data'),
+  appUpdateCard: document.getElementById('app-update-card'),
+  updateStatusPill: document.getElementById('update-status-pill'),
+  updateCardText: document.getElementById('update-card-text'),
   btnForceUpdate: document.getElementById('btn-force-update'),
 
   // Navigation
   navItems: document.querySelectorAll('.nav-item'),
+  navPlan: document.getElementById('nav-plan'),
   views: {
     today: document.getElementById('view-today'),
     stats: document.getElementById('view-stats'),
@@ -376,67 +384,116 @@ function updateWeekHeaderMeta() {
   el.btnWeekNext.disabled = state.visibleWeekIndex >= TOTAL_WEEKS - 1;
 }
 
+function findNearestSlideIndex() {
+  const slides = el.weekCarousel.children;
+  if (!slides.length) return state.visibleWeekIndex;
+  const currentLeft = el.weekCarousel.scrollLeft;
+  let bestIdx = state.visibleWeekIndex;
+  let bestDist = Infinity;
+  for (let i = 0; i < slides.length; i++) {
+    const dist = Math.abs(slides[i].offsetLeft - currentLeft);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 function scrollCarouselToIndex(weekIdx, smooth = false) {
-  const slideWidth = el.weekCarousel.clientWidth;
-  if (!slideWidth) return;
-  // Each slide is 100% width plus 12px gap
-  const step = slideWidth + 12;
-  el.weekCarousel.scrollTo({
-    left: weekIdx * step,
-    behavior: smooth ? 'smooth' : 'auto'
-  });
+  if (el.weekCarousel.clientWidth === 0) return;
+  const targetSlide = el.weekCarousel.children[weekIdx];
+  if (!targetSlide) return;
+
+  const targetLeft = targetSlide.offsetLeft;
+  clearTimeout(state.programmaticScrollTimer);
+  clearTimeout(state.carouselScrollTimer);
+  state.isProgrammaticScroll = true;
+
+  if (!smooth) {
+    // Temporarily disable scroll-snap so iOS Safari never fights programmatic scrollLeft
+    el.weekCarousel.classList.add('is-no-snap');
+    el.weekCarousel.scrollLeft = targetLeft;
+    requestAnimationFrame(() => {
+      el.weekCarousel.scrollLeft = targetLeft;
+      requestAnimationFrame(() => {
+        el.weekCarousel.classList.remove('is-no-snap');
+        state.isProgrammaticScroll = false;
+      });
+    });
+  } else {
+    el.weekCarousel.scrollTo({
+      left: targetLeft,
+      behavior: 'smooth'
+    });
+    state.programmaticScrollTimer = setTimeout(() => {
+      state.isProgrammaticScroll = false;
+    }, 450);
+  }
+}
+
+function buildDayPillClasses(dateStr) {
+  const status = getDayStatus(dateStr);
+  const isSelected = dateStr === state.selectedDate;
+  const isToday = dateStr === state.today;
+  const isFuture = dateStr > state.today;
+
+  return [
+    'day-pill',
+    isSelected ? 'is-selected' : '',
+    isToday ? 'is-today' : '',
+    isFuture ? 'is-future' : '',
+    status === 'complete'
+      ? 'has-complete'
+      : status === 'partial'
+        ? 'has-partial'
+        : status === 'scheduled'
+          ? 'has-scheduled'
+          : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function renderWeekCarousel({ jumpToSelectedWeek = false, smooth = false } = {}) {
   const today = state.today;
-  const prevScrollLeft = el.weekCarousel.scrollLeft;
+  const needsRebuild = state.carouselAnchorToday !== today || el.weekCarousel.children.length !== TOTAL_WEEKS;
 
-  let slidesHtml = '';
-  for (let w = 0; w < TOTAL_WEEKS; w++) {
-    const mondayStr = getMondayForWeekIndex(w);
-    let pillsHtml = '';
-    for (let d = 0; d < 7; d++) {
-      const dateStr = addDays(mondayStr, d);
-      const status = getDayStatus(dateStr);
-      const isSelected = dateStr === state.selectedDate;
-      const isToday = dateStr === today;
-      const isFuture = dateStr > today;
-      const dayNum = Number(dateStr.split('-')[2]);
+  if (needsRebuild) {
+    let slidesHtml = '';
+    for (let w = 0; w < TOTAL_WEEKS; w++) {
+      const mondayStr = getMondayForWeekIndex(w);
+      let pillsHtml = '';
+      for (let d = 0; d < 7; d++) {
+        const dateStr = addDays(mondayStr, d);
+        const isSelected = dateStr === state.selectedDate;
+        const dayNum = Number(dateStr.split('-')[2]);
+        const classes = buildDayPillClasses(dateStr);
 
-      const classes = [
-        'day-pill',
-        isSelected ? 'is-selected' : '',
-        isToday ? 'is-today' : '',
-        isFuture ? 'is-future' : '',
-        status === 'complete'
-          ? 'has-complete'
-          : status === 'partial'
-            ? 'has-partial'
-            : status === 'scheduled'
-              ? 'has-scheduled'
-              : ''
-      ]
-        .filter(Boolean)
-        .join(' ');
-
-      pillsHtml += `
-        <button type="button" class="${classes}" data-date="${dateStr}" role="tab" aria-selected="${isSelected}" aria-label="${formatLongGermanDate(dateStr)}">
-          <span class="day-pill-name">${getShortWeekday(dateStr)}</span>
-          <span class="day-pill-num">${dayNum}</span>
-          <span class="day-pill-dot" aria-hidden="true"></span>
-        </button>
-      `;
+        pillsHtml += `
+          <button type="button" class="${classes}" data-date="${dateStr}" role="tab" aria-selected="${isSelected}" aria-label="${formatLongGermanDate(dateStr)}">
+            <span class="day-pill-name">${getShortWeekday(dateStr)}</span>
+            <span class="day-pill-num">${dayNum}</span>
+            <span class="day-pill-dot" aria-hidden="true"></span>
+          </button>
+        `;
+      }
+      slidesHtml += `<div class="week-slide" data-week-index="${w}">${pillsHtml}</div>`;
     }
-    slidesHtml += `<div class="week-slide" data-week-index="${w}">${pillsHtml}</div>`;
-  }
-
-  el.weekCarousel.innerHTML = slidesHtml;
-
-  if (!state.carouselInitialized || jumpToSelectedWeek) {
-    state.carouselInitialized = true;
-    scrollCarouselToIndex(state.visibleWeekIndex, smooth);
+    el.weekCarousel.innerHTML = slidesHtml;
+    state.carouselAnchorToday = today;
+    scrollCarouselToIndex(state.visibleWeekIndex, false);
   } else {
-    el.weekCarousel.scrollLeft = prevScrollLeft;
+    // Update existing day pills in-place so scrollLeft NEVER resets on iOS Safari!
+    const pills = el.weekCarousel.querySelectorAll('.day-pill');
+    for (const pill of pills) {
+      const dateStr = pill.dataset.date;
+      pill.className = buildDayPillClasses(dateStr);
+      pill.setAttribute('aria-selected', String(dateStr === state.selectedDate));
+    }
+    if (jumpToSelectedWeek) {
+      scrollCarouselToIndex(state.visibleWeekIndex, smooth);
+    }
   }
 
   updateWeekHeaderMeta();
@@ -764,11 +821,43 @@ function renderStatsView() {
     .join('');
 }
 
+function renderUpdateUI() {
+  const ready = state.updateAvailable;
+  if (el.appUpdateCard) {
+    el.appUpdateCard.classList.toggle('is-update-ready', ready);
+  }
+  if (el.updateStatusPill) {
+    el.updateStatusPill.classList.toggle('is-hidden', !ready);
+  }
+  if (el.updateCardText) {
+    el.updateCardText.textContent = ready
+      ? 'Eine neue Version von HabitFlow wurde im Hintergrund gefunden. Tippe unten zum Aktualisieren – deine Trainings, Streaks und Badges bleiben erhalten.'
+      : 'Lädt die neueste Version der App neu und leert den Zwischenspeicher. Deine Trainings, Streaks und Badges bleiben vollständig erhalten.';
+  }
+  if (el.btnForceUpdate && !el.btnForceUpdate.disabled) {
+    el.btnForceUpdate.classList.toggle('btn-primary', ready);
+    el.btnForceUpdate.classList.toggle('btn-secondary', !ready);
+    el.btnForceUpdate.textContent = ready
+      ? 'Update verfügbar – aktualisieren'
+      : 'App aktualisieren';
+  }
+  if (el.navPlan) {
+    el.navPlan.classList.toggle('has-update-dot', ready);
+  }
+}
+
+function markUpdateAvailable() {
+  if (state.updateAvailable) return;
+  state.updateAvailable = true;
+  renderUpdateUI();
+}
+
 function renderPlanView() {
   const habits = state.data.habits;
 
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   el.iosInstallCard.classList.toggle('is-hidden', isStandalone);
+  renderUpdateUI();
 
   if (habits.length === 0) {
     el.planHabitsList.innerHTML = `
@@ -882,7 +971,10 @@ function switchView(viewName) {
     btn.classList.toggle('is-active', btn.dataset.view === viewName);
   });
 
-  renderAll({ jumpToSelectedWeek: viewName === 'today' });
+  renderAll();
+  if (viewName === 'today') {
+    requestAnimationFrame(() => scrollCarouselToIndex(state.visibleWeekIndex, false));
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1317,19 +1409,27 @@ function bindEvents() {
   el.btnPlanAdd.addEventListener('click', () => openHabitModal());
 
   // Swipeable Mon–Sun Week Carousel
+  const handleCarouselScrollEnd = () => {
+    if (state.isProgrammaticScroll || el.weekCarousel.clientWidth === 0) return;
+    const snappedIdx = findNearestSlideIndex();
+    if (snappedIdx !== state.visibleWeekIndex) {
+      state.visibleWeekIndex = snappedIdx;
+      updateWeekHeaderMeta();
+    }
+  };
+
   el.weekCarousel.addEventListener('scroll', () => {
+    if (state.isProgrammaticScroll || el.weekCarousel.clientWidth === 0) return;
     clearTimeout(state.carouselScrollTimer);
-    state.carouselScrollTimer = setTimeout(() => {
-      const slideWidth = el.weekCarousel.clientWidth;
-      if (!slideWidth) return;
-      const step = slideWidth + 12;
-      const snappedIdx = Math.max(0, Math.min(TOTAL_WEEKS - 1, Math.round(el.weekCarousel.scrollLeft / step)));
-      if (snappedIdx !== state.visibleWeekIndex) {
-        state.visibleWeekIndex = snappedIdx;
-        updateWeekHeaderMeta();
-      }
-    }, 60);
+    state.carouselScrollTimer = setTimeout(handleCarouselScrollEnd, 140);
   }, { passive: true });
+
+  if ('onscrollend' in window) {
+    el.weekCarousel.addEventListener('scrollend', () => {
+      clearTimeout(state.carouselScrollTimer);
+      handleCarouselScrollEnd();
+    }, { passive: true });
+  }
 
   el.btnWeekPrev.addEventListener('click', () => {
     if (state.visibleWeekIndex <= 0) return;
@@ -1564,14 +1664,17 @@ function bindEvents() {
   el.inputImportData.addEventListener('change', handleImportBackup);
   el.btnForceUpdate.addEventListener('click', handleForceUpdate);
 
-  // Re-align snapped carousel on resize / orientation change
-  window.addEventListener('resize', () => {
+  // Re-align snapped carousel on resize, initial load, and iOS pageshow resume
+  const realignCarousel = () => {
     if (state.activeView === 'today') {
       scrollCarouselToIndex(state.visibleWeekIndex, false);
     }
-  });
+  };
+  window.addEventListener('resize', realignCarousel);
+  window.addEventListener('load', realignCarousel);
+  window.addEventListener('pageshow', realignCarousel);
 
-  // Refresh automatically if day rolls over while PWA was backgrounded on iOS
+  // Refresh automatically on day rollover and check silently for PWA updates when returning from background
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       const nowStr = toDateStr();
@@ -1580,6 +1683,11 @@ function bindEvents() {
         state.selectedDate = nowStr;
         state.visibleWeekIndex = TODAY_WEEK_INDEX;
         renderAll({ jumpToSelectedWeek: true });
+      } else {
+        realignCarousel();
+      }
+      if (navigator.onLine !== false && state.swRegistration) {
+        state.swRegistration.update().catch(() => {});
       }
     }
   });
@@ -1595,13 +1703,51 @@ function cleanUpdateQueryParam() {
 }
 
 function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
+  if (!('serviceWorker' in navigator)) return;
+
+  // Track whether an existing SW was already controlling the page before registering
+  const hadController = Boolean(navigator.serviceWorker.controller);
+
+  // Because sw.js calls skipWaiting() + clients.claim(), a new version activates immediately
+  // and fires controllerchange while this tab still runs the previous HTML/JS/CSS in memory.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) {
+      markUpdateAvailable();
+    }
+  });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        state.swRegistration = reg;
+
+        if (reg.waiting && hadController) {
+          markUpdateAvailable();
+        }
+
+        reg.addEventListener('updatefound', () => {
+          const newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener('statechange', () => {
+            if (
+              (newWorker.state === 'installed' || newWorker.state === 'activated') &&
+              (hadController || navigator.serviceWorker.controller)
+            ) {
+              markUpdateAvailable();
+            }
+          });
+        });
+
+        // Trigger a quiet background check once on startup when online
+        if (navigator.onLine !== false) {
+          reg.update().catch(() => {});
+        }
+      })
+      .catch((err) => {
         console.warn('Service Worker registration skipped:', err);
       });
-    });
-  }
+  });
 }
 
 cleanUpdateQueryParam();
@@ -1609,4 +1755,5 @@ buildPickers();
 bindEvents();
 syncBadgesState();
 renderAll({ jumpToSelectedWeek: true });
+renderUpdateUI();
 registerServiceWorker();
