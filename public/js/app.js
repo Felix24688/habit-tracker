@@ -1705,35 +1705,55 @@ function cleanUpdateQueryParam() {
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
 
-  // Track whether an existing SW was already controlling the page before registering
-  const hadController = Boolean(navigator.serviceWorker.controller);
+  // Snapshot the controller that was already active when this page loaded.
+  // On a fresh load (or right after "App aktualisieren"), this is null.
+  let activeController = navigator.serviceWorker.controller;
+  let initialInstallWorker = null;
 
-  // Because sw.js calls skipWaiting() + clients.claim(), a new version activates immediately
-  // and fires controllerchange while this tab still runs the previous HTML/JS/CSS in memory.
+  // Because sw.js calls skipWaiting() + clients.claim(), a newly deployed version
+  // activates immediately and fires controllerchange while this page still runs old assets.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) {
+    const nextController = navigator.serviceWorker.controller;
+    if (!activeController) {
+      // First-time claim right after fresh install or force-update reload: NOT an update!
+      activeController = nextController;
+      return;
+    }
+    if (nextController && nextController !== activeController && nextController !== initialInstallWorker) {
+      activeController = nextController;
       markUpdateAvailable();
     }
   });
 
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js')
+      .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         state.swRegistration = reg;
 
-        if (reg.waiting && hadController) {
+        if (reg.waiting && activeController) {
           markUpdateAvailable();
+        }
+
+        // Record the initial installing worker so its install -> activate -> clients.claim()
+        // lifecycle is never mistaken for a newer background update.
+        if (!activeController && reg.installing) {
+          initialInstallWorker = reg.installing;
         }
 
         reg.addEventListener('updatefound', () => {
           const newWorker = reg.installing;
           if (!newWorker) return;
+
+          if (!activeController && !initialInstallWorker) {
+            initialInstallWorker = newWorker;
+            return;
+          }
+
+          if (newWorker === initialInstallWorker) return;
+
           newWorker.addEventListener('statechange', () => {
-            if (
-              (newWorker.state === 'installed' || newWorker.state === 'activated') &&
-              (hadController || navigator.serviceWorker.controller)
-            ) {
+            if (newWorker.state === 'installed' && activeController) {
               markUpdateAvailable();
             }
           });
