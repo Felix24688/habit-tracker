@@ -2154,3 +2154,25 @@ button {
   background: var(--accent);
   box-shadow: 0 0 0 2px #FFFFFF;
 }
+
+.legal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 16px 8px 6px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.legal-footer a {
+  color: var(--ink-secondary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.16s ease;
+}
+
+.legal-footer a:hover {
+  color: var(--accent-deep);
+}

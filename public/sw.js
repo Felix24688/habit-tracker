@@ -1,8 +1,13 @@
-const CACHE_NAME = 'habitflow-v5';
+const CACHE_NAME = 'habitflow-v6';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './fonts/fonts.css',
+  './fonts/fraunces-latin.woff2',
+  './fonts/fraunces-latin-ext.woff2',
+  './fonts/plus-jakarta-sans-latin.woff2',
+  './fonts/plus-jakarta-sans-latin-ext.woff2',
   './css/styles.css',
   './js/icons.js',
   './js/schedule.js',
@@ -42,23 +47,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
-    // Cache external font assets opportunistically with stale-while-revalidate
-    if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
-      event.respondWith(
-        caches.open(CACHE_NAME).then(async (cache) => {
-          const cached = await cache.match(request);
-          const networkPromise = fetch(request)
-            .then((response) => {
-              if (response && response.ok) {
-                cache.put(request, response.clone());
-              }
-              return response;
-            })
-            .catch(() => cached);
-          return cached || networkPromise;
-        })
-      );
-    }
     return;
   }
 
